@@ -573,7 +573,9 @@ func (r *ForgejoRepositoryReconciler) reconcileDelete(ctx context.Context, repo 
 					return ctrl.Result{}, err
 				}
 			}
-			if err := apiClient.DeleteRepo(ctx, org.Name, repo.Name); err != nil {
+			if preventDeletion(repo.Spec.PreventDeletion) {
+				log.Info("spec.preventDeletion is set, leaving repository on Forgejo instance", "repository", repo.Name)
+			} else if err := apiClient.DeleteRepo(ctx, org.Name, repo.Name); err != nil {
 				return ctrl.Result{}, err
 			}
 		}

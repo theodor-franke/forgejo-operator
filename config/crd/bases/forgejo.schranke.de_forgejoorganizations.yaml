@@ -55,6 +55,15 @@ spec:
                 required:
                 - name
                 type: object
+              preventDeletion:
+                default: true
+                description: |-
+                  PreventDeletion, when true (the default), skips deleting the
+                  organization on Forgejo when this ForgejoOrganization object is
+                  deleted - the CR is removed from Kubernetes, but the organization and
+                  everything under it (repositories, teams, etc.) is left untouched on
+                  Forgejo. Set to false to have deletion cascade to Forgejo as well.
+                type: boolean
               teams:
                 description: |-
                   Teams are created (and kept in sync) on the organization. Each team's

@@ -80,6 +80,15 @@ type ForgejoRepositorySpec struct {
 	// disabled for backward compat.
 	// +optional
 	Sops *SopsSpec `json:"sops,omitempty"`
+
+	// PreventDeletion, when true (the default), skips deleting the
+	// repository on Forgejo when this ForgejoRepository object is deleted -
+	// the CR is removed from Kubernetes, but the repository and its data
+	// are left untouched on Forgejo. Set to false to have deletion cascade
+	// to Forgejo as well.
+	// +kubebuilder:default=true
+	// +optional
+	PreventDeletion *bool `json:"preventDeletion,omitempty"`
 }
 
 // DeployKeySpec configures automatic provisioning of a read-only,

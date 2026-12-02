@@ -1,5 +1,3 @@
----
----
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
@@ -101,6 +99,15 @@ spec:
                 required:
                 - name
                 type: object
+              preventDeletion:
+                default: true
+                description: |-
+                  PreventDeletion, when true (the default), skips deleting the
+                  repository on Forgejo when this ForgejoRepository object is deleted -
+                  the CR is removed from Kubernetes, but the repository and its data
+                  are left untouched on Forgejo. Set to false to have deletion cascade
+                  to Forgejo as well.
+                type: boolean
               private:
                 description: |-
                   Private makes the repository visible only to the organization's

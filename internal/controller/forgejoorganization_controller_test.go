@@ -26,6 +26,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -290,12 +291,44 @@ var _ = Describe("ForgejoOrganization Controller", func() {
 			Expect(controllerutil.ContainsFinalizer(updated, organizationFinalizer)).To(BeTrue())
 		})
 
-		It("deletes the real organization from Forgejo when the CR is deleted", func() {
+		It("leaves the real organization on Forgejo when the CR is deleted with the default preventDeletion", func() {
 			resource := &forgejoschrankedev1alpha1.ForgejoOrganization{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
 				Spec: forgejoschrankedev1alpha1.ForgejoOrganizationSpec{
 					InstanceRef: forgejoschrankedev1alpha1.InstanceRef{Name: instanceName},
 					Visibility:  "public",
+				},
+			}
+			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			Expect(err).NotTo(HaveOccurred())
+
+			_, err = directClient.GetOrg(ctx, resourceName)
+			Expect(err).NotTo(HaveOccurred())
+
+			By("deleting the CR, which only sets a deletion timestamp because of the finalizer")
+			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
+
+			By("reconciling again to let the finalizer run and remove the CR")
+			_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			Expect(err).NotTo(HaveOccurred())
+
+			By("checking the CR is fully gone")
+			err = k8sClient.Get(ctx, typeNamespacedName, &forgejoschrankedev1alpha1.ForgejoOrganization{})
+			Expect(client.IgnoreNotFound(err)).To(Succeed())
+
+			By("checking the organization still exists on the real server")
+			_, err = directClient.GetOrg(ctx, resourceName)
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("deletes the real organization from Forgejo when the CR is deleted with preventDeletion false", func() {
+			resource := &forgejoschrankedev1alpha1.ForgejoOrganization{
+				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
+				Spec: forgejoschrankedev1alpha1.ForgejoOrganizationSpec{
+					InstanceRef:     forgejoschrankedev1alpha1.InstanceRef{Name: instanceName},
+					Visibility:      "public",
+					PreventDeletion: ptr.To(false),
 				},
 			}
 			Expect(k8sClient.Create(ctx, resource)).To(Succeed())

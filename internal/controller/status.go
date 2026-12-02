@@ -21,3 +21,11 @@ const (
 	statusReady = "Ready"
 	statusError = "Error"
 )
+
+// preventDeletion resolves a spec.preventDeletion pointer, defaulting to
+// true (matching the field's +kubebuilder:default) when unset so reconcilers
+// behave correctly even for objects read directly rather than created
+// through a defaulting apiserver, e.g. in unit tests.
+func preventDeletion(v *bool) bool {
+	return v == nil || *v
+}

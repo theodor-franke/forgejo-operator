@@ -46,6 +46,15 @@ type ForgejoOrganizationSpec struct {
 	// configured on that instance's first OAuth2/OIDC authentication source.
 	// +optional
 	Teams []Team `json:"teams,omitempty"`
+
+	// PreventDeletion, when true (the default), skips deleting the
+	// organization on Forgejo when this ForgejoOrganization object is
+	// deleted - the CR is removed from Kubernetes, but the organization and
+	// everything under it (repositories, teams, etc.) is left untouched on
+	// Forgejo. Set to false to have deletion cascade to Forgejo as well.
+	// +kubebuilder:default=true
+	// +optional
+	PreventDeletion *bool `json:"preventDeletion,omitempty"`
 }
 
 type Team struct {

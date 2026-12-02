@@ -268,10 +268,14 @@ func (r *ForgejoOrganizationReconciler) reconcileDelete(ctx context.Context, org
 		if err != nil {
 			return ctrl.Result{}, err
 		}
-		// Deleting the organization cascades to its teams, so there is
-		// nothing further to clean up on the Forgejo side for them.
-		if err := apiClient.DeleteOrg(ctx, org.Name); err != nil {
-			return ctrl.Result{}, err
+		if preventDeletion(org.Spec.PreventDeletion) {
+			log.Info("spec.preventDeletion is set, leaving organization on Forgejo instance", "organization", org.Name)
+		} else {
+			// Deleting the organization cascades to its teams, so there is
+			// nothing further to clean up on the Forgejo side for them.
+			if err := apiClient.DeleteOrg(ctx, org.Name); err != nil {
+				return ctrl.Result{}, err
+			}
 		}
 		// org still carries a non-zero DeletionTimestamp, so it is excluded
 		// from this recomputation and its groups drop out of the map.

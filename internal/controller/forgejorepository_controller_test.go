@@ -330,11 +330,42 @@ var _ = Describe("ForgejoRepository Controller", func() {
 			Expect(controllerutil.ContainsFinalizer(updated, repositoryFinalizer)).To(BeTrue())
 		})
 
-		It("deletes the real repository from Forgejo when the CR is deleted", func() {
+		It("leaves the real repository on Forgejo when the CR is deleted with the default preventDeletion", func() {
 			resource := &forgejoschrankedev1alpha1.ForgejoRepository{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
 				Spec: forgejoschrankedev1alpha1.ForgejoRepositorySpec{
 					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
+				},
+			}
+			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			Expect(err).NotTo(HaveOccurred())
+
+			_, err = directClient.GetRepo(ctx, orgName, resourceName)
+			Expect(err).NotTo(HaveOccurred())
+
+			By("deleting the CR, which only sets a deletion timestamp because of the finalizer")
+			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
+
+			By("reconciling again to let the finalizer run and remove the CR")
+			_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			Expect(err).NotTo(HaveOccurred())
+
+			By("checking the CR is fully gone")
+			err = k8sClient.Get(ctx, typeNamespacedName, &forgejoschrankedev1alpha1.ForgejoRepository{})
+			Expect(client.IgnoreNotFound(err)).To(Succeed())
+
+			By("checking the repository still exists on the real server")
+			_, err = directClient.GetRepo(ctx, orgName, resourceName)
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("deletes the real repository from Forgejo when the CR is deleted with preventDeletion false", func() {
+			resource := &forgejoschrankedev1alpha1.ForgejoRepository{
+				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
+				Spec: forgejoschrankedev1alpha1.ForgejoRepositorySpec{
+					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
+					PreventDeletion: ptr.To(false),
 				},
 			}
 			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
@@ -746,8 +777,10 @@ var _ = Describe("ForgejoRepository Controller", func() {
 			_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
 			Expect(err).NotTo(HaveOccurred())
 
-			_, err = directClient.GetRepo(ctx, orgName, resourceName)
-			Expect(errors.Is(err, forgejoapi.ErrNotFound)).To(BeTrue())
+			By("checking the deploy key was revoked even though the repository itself is kept by default")
+			keys, err = directClient.ListDeployKeys(ctx, orgName, resourceName)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(keys).To(BeEmpty())
 		})
 	})
 
