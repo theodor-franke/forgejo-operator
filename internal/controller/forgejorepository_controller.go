@@ -195,8 +195,9 @@ func deployKeyTitle(namespace string) string {
 	return "flux-" + namespace
 }
 
-// reconcileDeployKey ensures repo has a read-only, repo-scoped SSH deploy
-// key registered on Forgejo, generating and publishing a new keypair as a
+// reconcileDeployKey ensures repo has a repo-scoped SSH deploy key
+// registered on Forgejo with the access level spec.deployKey.writeAccess
+// asks for, generating and publishing a new keypair as a
 // Secret named secretName in repo's own namespace if one doesn't already
 // exist. It returns the deploy key's Forgejo-side ID.
 func (r *ForgejoRepositoryReconciler) reconcileDeployKey(ctx context.Context, apiClient *forgejoapi.Client, instance *forgejoschrankedev1alpha1.Forgejo, owner string, repo *forgejoschrankedev1alpha1.ForgejoRepository, secretName string) (int64, error) {
@@ -226,16 +227,26 @@ func (r *ForgejoRepositoryReconciler) reconcileDeployKey(ctx context.Context, ap
 	}
 
 	title := deployKeyTitle(repo.Namespace)
+	readOnly := !repo.Spec.DeployKey.WriteAccess
 	for i := range keys {
-		if keys[i].Title == title || keys[i].Key == publicKey {
+		if keys[i].Title != title && keys[i].Key != publicKey {
+			continue
+		}
+		if keys[i].ReadOnly == readOnly {
 			return keys[i].ID, nil
+		}
+		// Forgejo has no edit endpoint for deploy keys: changing
+		// spec.deployKey.writeAccess means deleting the registered key and
+		// re-adding the same public key with the new access level.
+		if err := apiClient.DeleteDeployKey(ctx, owner, repo.Name, keys[i].ID); err != nil {
+			return 0, fmt.Errorf("removing repo-scoped deploy key to change its write access: %w", err)
 		}
 	}
 
 	created, err := apiClient.CreateDeployKey(ctx, owner, repo.Name, forgejoapi.CreateDeployKeyOptions{
 		Title:    title,
 		Key:      publicKey,
-		ReadOnly: true,
+		ReadOnly: readOnly,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("adding repo-scoped deploy key: %w", err)

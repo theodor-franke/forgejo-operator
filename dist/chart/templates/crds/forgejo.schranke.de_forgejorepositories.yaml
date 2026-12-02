@@ -59,7 +59,8 @@ spec:
                 type: boolean
               deployKey:
                 description: |-
-                  DeployKey provisions a read-only, repo-scoped SSH deploy key and
+                  DeployKey provisions a repo-scoped SSH deploy key (read-only unless
+                  deployKey.writeAccess is set) and
                   publishes it as a Secret in this repository's own namespace, for
                   use as a Flux GitRepository's spec.secretRef (which only supports
                   same-namespace secrets). Defaults to disabled for backward compat.
@@ -76,6 +77,15 @@ spec:
                       Forgejo.spec.defaultPullKeySecretRef's Secret (Flux's GitRepository
                       SSH auth secretRef convention).
                     type: string
+                  writeAccess:
+                    default: false
+                    description: |-
+                      WriteAccess grants the deploy key push access to the repository, as
+                      needed by Flux's ImageUpdateAutomation to commit image tag updates.
+                      Defaults to false (read-only). Forgejo deploy keys can't be edited,
+                      so toggling this deletes and re-registers the key on Forgejo (same
+                      keypair, the Secret is left unchanged).
+                    type: boolean
                 type: object
               description:
                 description: Description is shown on the repository's page in Forgejo.

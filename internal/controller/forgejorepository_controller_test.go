@@ -714,6 +714,49 @@ var _ = Describe("ForgejoRepository Controller", func() {
 			_ = k8sClient.Delete(ctx, &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: defaultSecretName, Namespace: "default"}})
 		})
 
+		It("registers the deploy key with write access when writeAccess is set, re-registering it when toggled", func() {
+			resource := &forgejoschrankedev1alpha1.ForgejoRepository{
+				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
+				Spec: forgejoschrankedev1alpha1.ForgejoRepositorySpec{
+					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
+					DeployKey: &forgejoschrankedev1alpha1.DeployKeySpec{
+						Enabled:     true,
+						SecretName:  deployKeySecretName,
+						WriteAccess: true,
+					},
+				},
+			}
+			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			Expect(err).NotTo(HaveOccurred())
+
+			secret := &corev1.Secret{}
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: deployKeySecretName, Namespace: "default"}, secret)).To(Succeed())
+			publicKey := strings.TrimSpace(string(secret.Data["identity.pub"]))
+
+			keys, err := directClient.ListDeployKeys(ctx, orgName, resourceName)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(keys).To(HaveLen(1))
+			Expect(keys[0].ReadOnly).To(BeFalse())
+
+			By("switching writeAccess off and checking the same key is re-registered read-only")
+			Expect(k8sClient.Get(ctx, typeNamespacedName, resource)).To(Succeed())
+			resource.Spec.DeployKey.WriteAccess = false
+			Expect(k8sClient.Update(ctx, resource)).To(Succeed())
+			_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			Expect(err).NotTo(HaveOccurred())
+
+			keys, err = directClient.ListDeployKeys(ctx, orgName, resourceName)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(keys).To(HaveLen(1))
+			Expect(keys[0].ReadOnly).To(BeTrue())
+			Expect(keys[0].Key).To(Equal(publicKey))
+
+			updated := &forgejoschrankedev1alpha1.ForgejoRepository{}
+			Expect(k8sClient.Get(ctx, typeNamespacedName, updated)).To(Succeed())
+			Expect(updated.Status.DeployKeyID).To(Equal(keys[0].ID))
+		})
+
 		It("revokes the remote key and removes the Secret when deployKey is disabled after being enabled", func() {
 			resource := &forgejoschrankedev1alpha1.ForgejoRepository{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},

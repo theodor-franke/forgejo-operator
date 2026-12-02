@@ -65,7 +65,8 @@ type ForgejoRepositorySpec struct {
 	// +optional
 	OptOutDefaultPullKey bool `json:"optOutDefaultPullKey,omitempty"`
 
-	// DeployKey provisions a read-only, repo-scoped SSH deploy key and
+	// DeployKey provisions a repo-scoped SSH deploy key (read-only unless
+	// deployKey.writeAccess is set) and
 	// publishes it as a Secret in this repository's own namespace, for
 	// use as a Flux GitRepository's spec.secretRef (which only supports
 	// same-namespace secrets). Defaults to disabled for backward compat.
@@ -109,6 +110,15 @@ type DeployKeySpec struct {
 	// SSH auth secretRef convention).
 	// +optional
 	SecretName string `json:"secretName,omitempty"`
+
+	// WriteAccess grants the deploy key push access to the repository, as
+	// needed by Flux's ImageUpdateAutomation to commit image tag updates.
+	// Defaults to false (read-only). Forgejo deploy keys can't be edited,
+	// so toggling this deletes and re-registers the key on Forgejo (same
+	// keypair, the Secret is left unchanged).
+	// +optional
+	// +kubebuilder:default=false
+	WriteAccess bool `json:"writeAccess,omitempty"`
 }
 
 // SopsSpec configures automatic provisioning of a SOPS age keypair for
