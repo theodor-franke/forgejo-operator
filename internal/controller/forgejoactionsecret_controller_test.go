@@ -25,6 +25,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -146,7 +147,7 @@ var _ = Describe("ForgejoActionSecret Controller", func() {
 			resource := &forgejoschrankedev1alpha1.ForgejoActionSecret{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
 				Spec: forgejoschrankedev1alpha1.ForgejoActionSecretSpec{
-					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
+					OrganizationRef: &forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
 					Name:            "DOCKER_PASSWORD",
 					ValueFrom: forgejoschrankedev1alpha1.ValueFromSecret{
 						SecretName:      valueSecretName,
@@ -173,7 +174,7 @@ var _ = Describe("ForgejoActionSecret Controller", func() {
 			resource := &forgejoschrankedev1alpha1.ForgejoActionSecret{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
 				Spec: forgejoschrankedev1alpha1.ForgejoActionSecretSpec{
-					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
+					OrganizationRef: &forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
 					Name:            "DOCKER_PASSWORD",
 					ValueFrom: forgejoschrankedev1alpha1.ValueFromSecret{
 						SecretName:      valueSecretName,
@@ -201,7 +202,7 @@ var _ = Describe("ForgejoActionSecret Controller", func() {
 			resource := &forgejoschrankedev1alpha1.ForgejoActionSecret{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
 				Spec: forgejoschrankedev1alpha1.ForgejoActionSecretSpec{
-					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
+					OrganizationRef: &forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
 					Name:            "docker_password",
 					ValueFrom: forgejoschrankedev1alpha1.ValueFromSecret{
 						SecretName:      valueSecretName,
@@ -226,7 +227,7 @@ var _ = Describe("ForgejoActionSecret Controller", func() {
 			resource := &forgejoschrankedev1alpha1.ForgejoActionSecret{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: secretNamespace},
 				Spec: forgejoschrankedev1alpha1.ForgejoActionSecretSpec{
-					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName, Namespace: "default"},
+					OrganizationRef: &forgejoschrankedev1alpha1.OrganizationRef{Name: orgName, Namespace: "default"},
 					Name:            "DOCKER_PASSWORD",
 					ValueFrom: forgejoschrankedev1alpha1.ValueFromSecret{
 						SecretName:      valueSecretName,
@@ -254,7 +255,7 @@ var _ = Describe("ForgejoActionSecret Controller", func() {
 			resource := &forgejoschrankedev1alpha1.ForgejoActionSecret{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
 				Spec: forgejoschrankedev1alpha1.ForgejoActionSecretSpec{
-					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: "does-not-exist"},
+					OrganizationRef: &forgejoschrankedev1alpha1.OrganizationRef{Name: "does-not-exist"},
 					Name:            "DOCKER_PASSWORD",
 					ValueFrom: forgejoschrankedev1alpha1.ValueFromSecret{
 						SecretName:      valueSecretName,
@@ -278,7 +279,7 @@ var _ = Describe("ForgejoActionSecret Controller", func() {
 			resource := &forgejoschrankedev1alpha1.ForgejoActionSecret{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
 				Spec: forgejoschrankedev1alpha1.ForgejoActionSecretSpec{
-					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
+					OrganizationRef: &forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
 					Name:            "DOCKER_PASSWORD",
 					ValueFrom: forgejoschrankedev1alpha1.ValueFromSecret{
 						SecretName:      valueSecretName,
@@ -302,7 +303,7 @@ var _ = Describe("ForgejoActionSecret Controller", func() {
 			resource := &forgejoschrankedev1alpha1.ForgejoActionSecret{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
 				Spec: forgejoschrankedev1alpha1.ForgejoActionSecretSpec{
-					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
+					OrganizationRef: &forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
 					Name:            "DOCKER_PASSWORD",
 					ValueFrom: forgejoschrankedev1alpha1.ValueFromSecret{
 						SecretName:      valueSecretName,
@@ -327,6 +328,224 @@ var _ = Describe("ForgejoActionSecret Controller", func() {
 			Expect(client.IgnoreNotFound(err)).To(Succeed())
 
 			Expect(hasActionSecret("DOCKER_PASSWORD")).To(BeFalse())
+		})
+
+		Context("targeting a repository instead of the organization", func() {
+			const repoName = "actionsecret-repo"
+
+			hasRepoActionSecret := func(repo, name string) bool {
+				secrets, err := directClient.ListRepoActionSecrets(ctx, orgName, repo)
+				Expect(err).NotTo(HaveOccurred())
+				for _, s := range secrets {
+					if s.Name == name {
+						return true
+					}
+				}
+				return false
+			}
+
+			newActionSecret := func() *forgejoschrankedev1alpha1.ForgejoActionSecret {
+				return &forgejoschrankedev1alpha1.ForgejoActionSecret{
+					ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
+					Spec: forgejoschrankedev1alpha1.ForgejoActionSecretSpec{
+						Name: "DOCKER_PASSWORD",
+						ValueFrom: forgejoschrankedev1alpha1.ValueFromSecret{
+							SecretName:      valueSecretName,
+							SecretNamespace: "default",
+							Key:             "value",
+						},
+					},
+				}
+			}
+
+			// createManagedRepo creates a ForgejoRepository in namespace and
+			// reconciles it so the repository really exists on Forgejo.
+			createManagedRepo := func(namespace string) {
+				repo := &forgejoschrankedev1alpha1.ForgejoRepository{
+					ObjectMeta: metav1.ObjectMeta{Name: repoName, Namespace: namespace},
+					Spec: forgejoschrankedev1alpha1.ForgejoRepositorySpec{
+						OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName, Namespace: "default"},
+						AutoInit:        true,
+						PreventDeletion: ptr.To(false),
+					},
+				}
+				Expect(k8sClient.Create(ctx, repo)).To(Succeed())
+				repoReconciler := &ForgejoRepositoryReconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
+				_, err := repoReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Namespace: namespace, Name: repoName}})
+				Expect(err).NotTo(HaveOccurred())
+				_, err = directClient.GetRepo(ctx, orgName, repoName)
+				Expect(err).NotTo(HaveOccurred())
+			}
+
+			deleteManagedRepo := func(namespace string) {
+				repoKey := types.NamespacedName{Namespace: namespace, Name: repoName}
+				repo := &forgejoschrankedev1alpha1.ForgejoRepository{}
+				if err := k8sClient.Get(ctx, repoKey, repo); err != nil {
+					return
+				}
+				Expect(k8sClient.Delete(ctx, repo)).To(Succeed())
+				repoReconciler := &ForgejoRepositoryReconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
+				_, err := repoReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: repoKey})
+				Expect(err).NotTo(HaveOccurred())
+			}
+
+			AfterEach(func() {
+				// Runs before the outer AfterEach, so the ForgejoActionSecret
+				// is cleaned up here while its repository still exists.
+				resource := &forgejoschrankedev1alpha1.ForgejoActionSecret{}
+				if err := k8sClient.Get(ctx, typeNamespacedName, resource); err == nil {
+					Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
+					_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+					Expect(err).NotTo(HaveOccurred())
+				}
+				deleteManagedRepo("default")
+				_ = directClient.DeleteRepo(ctx, orgName, repoName)
+			})
+
+			It("creates and deletes a repository-level secret via spec.repositoryRef", func() {
+				createManagedRepo("default")
+
+				resource := newActionSecret()
+				resource.Spec.RepositoryRef = &forgejoschrankedev1alpha1.RepositoryRef{Name: repoName}
+				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+
+				_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).NotTo(HaveOccurred())
+
+				updated := &forgejoschrankedev1alpha1.ForgejoActionSecret{}
+				Expect(k8sClient.Get(ctx, typeNamespacedName, updated)).To(Succeed())
+				Expect(updated.Status.Status).To(Equal("Ready"))
+
+				By("checking the secret landed on the repository, not on its organization")
+				Expect(hasRepoActionSecret(repoName, "DOCKER_PASSWORD")).To(BeTrue())
+				Expect(hasActionSecret("DOCKER_PASSWORD")).To(BeFalse())
+
+				By("deleting the CR and letting the finalizer remove the repository secret")
+				Expect(k8sClient.Delete(ctx, updated)).To(Succeed())
+				_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).NotTo(HaveOccurred())
+				err = k8sClient.Get(ctx, typeNamespacedName, &forgejoschrankedev1alpha1.ForgejoActionSecret{})
+				Expect(client.IgnoreNotFound(err)).To(Succeed())
+				Expect(hasRepoActionSecret(repoName, "DOCKER_PASSWORD")).To(BeFalse())
+			})
+
+			It("resolves spec.repositoryRef across namespaces when repositoryRef.namespace is set", func() {
+				const repoNamespace = "actionsecret-repos"
+				_ = k8sClient.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: repoNamespace}})
+				createManagedRepo(repoNamespace)
+				DeferCleanup(func() { deleteManagedRepo(repoNamespace) })
+
+				resource := newActionSecret()
+				resource.Spec.RepositoryRef = &forgejoschrankedev1alpha1.RepositoryRef{Name: repoName, Namespace: repoNamespace}
+				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+
+				_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(hasRepoActionSecret(repoName, "DOCKER_PASSWORD")).To(BeTrue())
+
+				Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
+				_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(hasRepoActionSecret(repoName, "DOCKER_PASSWORD")).To(BeFalse())
+			})
+
+			It("creates and deletes a repository-level secret via spec.repository on an unmanaged repository", func() {
+				By("creating a repository directly on Forgejo, with no ForgejoRepository for it")
+				_, err := directClient.CreateOrgRepo(ctx, orgName, forgejoapi.CreateRepoOptions{Name: repoName, AutoInit: true})
+				Expect(err).NotTo(HaveOccurred())
+
+				resource := newActionSecret()
+				resource.Spec.Repository = &forgejoschrankedev1alpha1.ActionSecretRepository{
+					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
+					Name:            repoName,
+				}
+				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+
+				_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).NotTo(HaveOccurred())
+
+				updated := &forgejoschrankedev1alpha1.ForgejoActionSecret{}
+				Expect(k8sClient.Get(ctx, typeNamespacedName, updated)).To(Succeed())
+				Expect(updated.Status.Status).To(Equal("Ready"))
+				Expect(hasRepoActionSecret(repoName, "DOCKER_PASSWORD")).To(BeTrue())
+				Expect(hasActionSecret("DOCKER_PASSWORD")).To(BeFalse())
+
+				Expect(k8sClient.Delete(ctx, updated)).To(Succeed())
+				_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(hasRepoActionSecret(repoName, "DOCKER_PASSWORD")).To(BeFalse())
+			})
+
+			It("reports an Error status when spec.repository names a repository that does not exist on Forgejo", func() {
+				resource := newActionSecret()
+				resource.Spec.Repository = &forgejoschrankedev1alpha1.ActionSecretRepository{
+					OrganizationRef: forgejoschrankedev1alpha1.OrganizationRef{Name: orgName},
+					Name:            "does-not-exist",
+				}
+				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+
+				_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).To(HaveOccurred())
+
+				updated := &forgejoschrankedev1alpha1.ForgejoActionSecret{}
+				Expect(k8sClient.Get(ctx, typeNamespacedName, updated)).To(Succeed())
+				Expect(updated.Status.Status).To(Equal("Error"))
+				Expect(updated.Status.Message).NotTo(BeEmpty())
+			})
+
+			It("reports an Error status when the referenced ForgejoRepository does not exist", func() {
+				resource := newActionSecret()
+				resource.Spec.RepositoryRef = &forgejoschrankedev1alpha1.RepositoryRef{Name: "does-not-exist"}
+				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+
+				_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).To(HaveOccurred())
+
+				updated := &forgejoschrankedev1alpha1.ForgejoActionSecret{}
+				Expect(k8sClient.Get(ctx, typeNamespacedName, updated)).To(Succeed())
+				Expect(updated.Status.Status).To(Equal("Error"))
+				Expect(updated.Status.Message).To(ContainSubstring("ForgejoRepository"))
+
+				By("still letting the CR be deleted, since there is nothing to clean up remotely")
+				Expect(k8sClient.Delete(ctx, updated)).To(Succeed())
+				_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).NotTo(HaveOccurred())
+				err = k8sClient.Get(ctx, typeNamespacedName, &forgejoschrankedev1alpha1.ForgejoActionSecret{})
+				Expect(client.IgnoreNotFound(err)).To(Succeed())
+			})
+
+			It("releases the finalizer when the ForgejoRepository was deleted first", func() {
+				createManagedRepo("default")
+
+				resource := newActionSecret()
+				resource.Spec.RepositoryRef = &forgejoschrankedev1alpha1.RepositoryRef{Name: repoName}
+				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+				_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).NotTo(HaveOccurred())
+
+				deleteManagedRepo("default")
+
+				Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
+				_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).NotTo(HaveOccurred())
+				err = k8sClient.Get(ctx, typeNamespacedName, &forgejoschrankedev1alpha1.ForgejoActionSecret{})
+				Expect(client.IgnoreNotFound(err)).To(Succeed())
+			})
+
+			It("reports an Error status when no target is set (webhook bypassed)", func() {
+				// This suite runs without the admission webhook, so this
+				// exercises the reconciler's own defensive check.
+				resource := newActionSecret()
+				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+
+				_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+				Expect(err).To(HaveOccurred())
+
+				updated := &forgejoschrankedev1alpha1.ForgejoActionSecret{}
+				Expect(k8sClient.Get(ctx, typeNamespacedName, updated)).To(Succeed())
+				Expect(updated.Status.Status).To(Equal("Error"))
+				Expect(updated.Status.Message).To(ContainSubstring("exactly one of"))
+			})
 		})
 	})
 })

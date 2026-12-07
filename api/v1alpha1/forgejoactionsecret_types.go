@@ -21,11 +21,29 @@ import (
 )
 
 // ForgejoActionSecretSpec defines the desired state of ForgejoActionSecret.
+//
+// Exactly one of OrganizationRef, RepositoryRef, or Repository must be set
+// (enforced by the ForgejoActionSecret validating webhook), and whichever is
+// set is immutable after creation: retargeting would otherwise leave the
+// secret behind on the old organization/repository.
 type ForgejoActionSecretSpec struct {
-	// OrganizationRef references the ForgejoOrganization this action secret
-	// belongs to. Defaults to this object's own namespace when
-	// organizationRef.namespace is unset.
-	OrganizationRef OrganizationRef `json:"organizationRef"`
+	// OrganizationRef makes this an organization-level action secret on the
+	// referenced ForgejoOrganization. Defaults to this object's own
+	// namespace when organizationRef.namespace is unset.
+	// +optional
+	OrganizationRef *OrganizationRef `json:"organizationRef,omitempty"`
+
+	// RepositoryRef makes this a repository-level action secret on the
+	// repository managed by the referenced ForgejoRepository. Defaults to
+	// this object's own namespace when repositoryRef.namespace is unset.
+	// +optional
+	RepositoryRef *RepositoryRef `json:"repositoryRef,omitempty"`
+
+	// Repository makes this a repository-level action secret on a
+	// repository identified by its name under a ForgejoOrganization, for
+	// repositories that have no ForgejoRepository object of their own.
+	// +optional
+	Repository *ActionSecretRepository `json:"repository,omitempty"`
 
 	// Name is the action secret's name on Forgejo, e.g. DOCKER_PASSWORD. It
 	// must start with a letter or underscore and contain only letters,
@@ -47,6 +65,30 @@ type OrganizationRef struct {
 
 	// +optional
 	Namespace string `json:"namespace,omitempty"`
+}
+
+// RepositoryRef references a ForgejoRepository by name, optionally in a
+// different namespace than the object doing the referencing. Namespace
+// defaults to that object's own namespace when unset.
+type RepositoryRef struct {
+	Name string `json:"name"`
+
+	// +optional
+	Namespace string `json:"namespace,omitempty"`
+}
+
+// ActionSecretRepository identifies a repository on Forgejo by its name
+// under a ForgejoOrganization, without requiring a ForgejoRepository object
+// for it. The Forgejo instance (and the repository's owner) are taken from
+// the referenced ForgejoOrganization.
+type ActionSecretRepository struct {
+	// OrganizationRef references the ForgejoOrganization that owns the
+	// repository.
+	OrganizationRef OrganizationRef `json:"organizationRef"`
+
+	// Name is the repository's name on Forgejo.
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
 }
 
 // ValueFromSecret references a single key in a namespaced Kubernetes Secret.

@@ -322,6 +322,37 @@ func (c *Client) DeleteOrgActionSecret(ctx context.Context, org, name string) er
 	return err
 }
 
+// UpsertRepoActionSecret creates or updates a repository-level Actions
+// secret. Like UpsertOrgActionSecret, this is a single idempotent PUT (201
+// on create, 204 on update).
+func (c *Client) UpsertRepoActionSecret(ctx context.Context, owner, repo, name, value string) error {
+	path := fmt.Sprintf("/api/v1/repos/%s/%s/actions/secrets/%s", url.PathEscape(owner), url.PathEscape(repo), url.PathEscape(name))
+	return c.do(ctx, http.MethodPut, path, upsertActionSecretOptions{Data: value}, nil)
+}
+
+// ListRepoActionSecrets returns the names of every Actions secret configured
+// on a repository (never their values).
+func (c *Client) ListRepoActionSecrets(ctx context.Context, owner, repo string) ([]ActionSecret, error) {
+	var secrets []ActionSecret
+	path := fmt.Sprintf("/api/v1/repos/%s/%s/actions/secrets", url.PathEscape(owner), url.PathEscape(repo))
+	if err := c.do(ctx, http.MethodGet, path, nil, &secrets); err != nil {
+		return nil, err
+	}
+	return secrets, nil
+}
+
+// DeleteRepoActionSecret deletes a repository-level Actions secret. It is
+// idempotent: deleting a secret that does not exist (or whose repository no
+// longer exists) is not an error.
+func (c *Client) DeleteRepoActionSecret(ctx context.Context, owner, repo, name string) error {
+	path := fmt.Sprintf("/api/v1/repos/%s/%s/actions/secrets/%s", url.PathEscape(owner), url.PathEscape(repo), url.PathEscape(name))
+	err := c.do(ctx, http.MethodDelete, path, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
 // Repository is the subset of the Forgejo repository object this operator
 // cares about.
 type Repository struct {

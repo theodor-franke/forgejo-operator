@@ -112,6 +112,9 @@ var _ = BeforeSuite(func() {
 	err = SetupForgejoOrganizationWebhookWithManager(mgr)
 	Expect(err).NotTo(HaveOccurred())
 
+	err = SetupForgejoActionSecretWebhookWithManager(mgr)
+	Expect(err).NotTo(HaveOccurred())
+
 	// +kubebuilder:scaffold:webhook
 
 	go func() {

@@ -230,6 +230,10 @@ func main() {
 			setupLog.Error(err, "unable to create webhook", "webhook", "ForgejoOrganization")
 			os.Exit(1)
 		}
+		if err := webhookv1alpha1.SetupForgejoActionSecretWebhookWithManager(mgr); err != nil {
+			setupLog.Error(err, "unable to create webhook", "webhook", "ForgejoActionSecret")
+			os.Exit(1)
+		}
 	}
 	if err := (&controller.ForgejoRepositoryReconciler{
 		Client: mgr.GetClient(),
